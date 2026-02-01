@@ -33,6 +33,7 @@ Portfolio Ready: Demonstrates data science, deep learning, and deployment skills
 synthetic-image-generator/
 
 │
+
 ├── checkpoints/                 # Saved GAN models during training
 
 ├── generated/                   # Generated images per epoch
@@ -163,7 +164,8 @@ Adjust IMAGE_SIZE and CHANNELS in generate_images.py and app.py according to you
 
 Train the GAN to generate synthetic images in your domain.
 
-Usage Example
+## Usage Example
+
 
 ## Training:
 
