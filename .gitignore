@@ -3,5 +3,5 @@ __pycache__/
 *.pyc
 
 # Ignore checkpoints and generated images
-checkpoints/
+
 generated/
