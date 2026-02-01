@@ -1,0 +1,7 @@
+# Ignore Python cache
+__pycache__/
+*.pyc
+
+# Ignore checkpoints and generated images
+checkpoints/
+generated/
