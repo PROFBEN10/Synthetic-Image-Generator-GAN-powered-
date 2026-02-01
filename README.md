@@ -26,21 +26,35 @@ Front-End Interface: Streamlit app for interactive image generation without codi
 
 Portfolio Ready: Demonstrates data science, deep learning, and deployment skills.
 
+
 ## Project Structure
 
+
 synthetic-image-generator/
+
 │
 ├── checkpoints/                 # Saved GAN models during training
+
 ├── generated/                   # Generated images per epoch
+
 ├── models/
+
 │   ├── generator.py             # GAN Generator model
+
 │   └── discriminator.py         # GAN Discriminator model
+
 ├── training/
+
 │   └── train_gan.py             # Training script with checkpoint and image saving
+
 ├── generate_images.py           # Script to generate images from trained model
+
 ├── app.py                       # Streamlit front-end app
+
 ├── README.md
+
 └── requirements.txt
+
 
 ## Technologies & Libraries
 
@@ -58,7 +72,7 @@ Streamlit (Web interface for user interaction)
 
 Clone the repository:
 
-git clone https://github.com/YourUsername/synthetic-image-generator.git
+git clone https://github.com/PROFBEN10/synthetic-image-generator.git
 cd synthetic-image-generator
 
 
