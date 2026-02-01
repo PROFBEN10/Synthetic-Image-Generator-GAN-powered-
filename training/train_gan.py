@@ -1,52 +1,53 @@
-import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
+from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
-from torchvision.utils import save_image
+import os
 from models.generator import Generator
 from models.discriminator import Discriminator
 
-# -----------------------------
-# Configurations
-# -----------------------------
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-LATENT_DIM = 100
-IMG_SIZE = 28
-CHANNELS = 1
+# ----------------------
+# CONFIG
+# ----------------------
+EPOCHS = 5                # change as needed
 BATCH_SIZE = 32
-EPOCHS = 5
-SAVE_INTERVAL = 1  # save images/checkpoints every n epochs
+LEARNING_RATE = 0.0002
+LATENT_DIM = 100
+IMAGE_SIZE = 28           # MNIST default
+CHANNELS = 1
+CHECKPOINT_DIR = "checkpoints"
 
-# Directories
-os.makedirs("checkpoints", exist_ok=True)
-os.makedirs("generated", exist_ok=True)
+# Ensure checkpoint directory exists
+os.makedirs(CHECKPOINT_DIR, exist_ok=True)
 
-# -----------------------------
-# Dataset
-# -----------------------------
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
+# ----------------------
+# DATA
+# ----------------------
 transform = transforms.Compose([
     transforms.ToTensor(),
     transforms.Normalize([0.5], [0.5])
 ])
 
-dataset = datasets.MNIST(root="data", train=True, transform=transform, download=True)
-dataloader = torch.utils.data.DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
+dataset = datasets.MNIST(root="data", train=True, download=True, transform=transform)
+dataloader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
 
-# -----------------------------
-# Models
-# -----------------------------
-generator = Generator(LATENT_DIM, CHANNELS, IMG_SIZE).to(DEVICE)
-discriminator = Discriminator(CHANNELS, IMG_SIZE).to(DEVICE)
+# ----------------------
+# MODEL
+# ----------------------
+generator = Generator(latent_dim=LATENT_DIM).to(DEVICE)
+discriminator = Discriminator().to(DEVICE)
 
-# Loss and optimizers
-criterion = nn.BCELoss()
-optimizer_G = optim.Adam(generator.parameters(), lr=0.0002)
-optimizer_D = optim.Adam(discriminator.parameters(), lr=0.0002)
+adversarial_loss = nn.BCELoss()
 
-# -----------------------------
-# Training loop
-# -----------------------------
+optimizer_G = optim.Adam(generator.parameters(), lr=LEARNING_RATE, betas=(0.5, 0.999))
+optimizer_D = optim.Adam(discriminator.parameters(), lr=LEARNING_RATE, betas=(0.5, 0.999))
+
+# ----------------------
+# TRAINING
+# ----------------------
 for epoch in range(EPOCHS):
     for i, (imgs, _) in enumerate(dataloader):
         real_imgs = imgs.to(DEVICE)
@@ -62,7 +63,7 @@ for epoch in range(EPOCHS):
         optimizer_G.zero_grad()
         z = torch.randn(batch_size, LATENT_DIM, device=DEVICE)
         gen_imgs = generator(z)
-        g_loss = criterion(discriminator(gen_imgs), valid)
+        g_loss = adversarial_loss(discriminator(gen_imgs), valid)
         g_loss.backward()
         optimizer_G.step()
 
@@ -70,22 +71,17 @@ for epoch in range(EPOCHS):
         # Train Discriminator
         # -----------------
         optimizer_D.zero_grad()
-        real_loss = criterion(discriminator(real_imgs), valid)
-        fake_loss = criterion(discriminator(gen_imgs.detach()), fake)
+        real_loss = adversarial_loss(discriminator(real_imgs), valid)
+        fake_loss = adversarial_loss(discriminator(gen_imgs.detach()), fake)
         d_loss = (real_loss + fake_loss) / 2
         d_loss.backward()
         optimizer_D.step()
 
-        if i % 200 == 0:
-            print(f"Epoch [{epoch+1}/{EPOCHS}], Batch [{i}/{len(dataloader)}] | D Loss: {d_loss.item():.4f} | G Loss: {g_loss.item():.4f}")
+    print(f"Epoch [{epoch+1}/{EPOCHS}] | D Loss: {d_loss.item():.4f} | G Loss: {g_loss.item():.4f}")
 
-    # Save sample images and checkpoint
-    if (epoch + 1) % SAVE_INTERVAL == 0:
-        generator.eval()
-        with torch.no_grad():
-            fixed_noise = torch.randn(16, LATENT_DIM, device=DEVICE)
-            fake_samples = generator(fixed_noise)
-            fake_samples = (fake_samples + 1) / 2  # Denormalize
-            save_image(fake_samples, f"generated/epoch_{epoch+1}.png", nrow=4)
-        torch.save(generator.state_dict(), f"checkpoints/generator_epoch_{epoch+1}.pth")
-        generator.train()
+# ----------------------
+# SAVE ONLY THE FINAL GENERATOR
+# ----------------------
+final_checkpoint = os.path.join(CHECKPOINT_DIR, f"generator_epoch_{EPOCHS}.pth")
+torch.save(generator.state_dict(), final_checkpoint)
+print(f"✅ Training finished. Generator saved at: {final_checkpoint}")

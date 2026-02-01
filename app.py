@@ -1,40 +1,57 @@
 import streamlit as st
-import os
-from generate_images import load_generator
 import torch
-from torchvision.utils import save_image
-from io import BytesIO
+import zipfile
+import io
+import matplotlib.pyplot as plt
+from generate_images import generate_images
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-LATENT_DIM = 100
+st.set_page_config(page_title="Synthetic Image Generator", layout="centered")
 
-st.title("MNIST GAN Synthetic Image Generator")
+st.title("🧠 GAN-Powered Synthetic Image Generator")
+st.write("Generate synthetic handwritten digits trained on MNIST.")
 
-num_images = st.number_input("Number of images to generate", min_value=1, max_value=100, value=16, step=1)
+num_images = st.slider(
+    "Number of images to generate",
+    min_value=1,
+    max_value=25,
+    value=9
+)
 
 if st.button("Generate Images"):
-    generator = load_generator()
-    with torch.no_grad():
-        z = torch.randn(num_images, LATENT_DIM, device=DEVICE)
-        imgs = generator(z)
-        imgs = (imgs + 1) / 2
+    with st.spinner("Generating synthetic images..."):
+        images = generate_images(num_images)
 
-        st.write("Generated Images:")
-        img_bytes_list = []
-        for i, img in enumerate(imgs):
-            # Convert tensor to BytesIO for download
-            buf = BytesIO()
-            save_image(img, buf, format='PNG')
-            buf.seek(0)
-            img_bytes_list.append(buf)
+    st.success("Images generated successfully!")
 
-            st.image(buf, caption=f"Image {i+1}")
+    cols = st.columns(3)
+    image_buffers = []
 
-        st.write("Download Images:")
-        for i, buf in enumerate(img_bytes_list):
-            st.download_button(
-                label=f"Download Image {i+1}",
-                data=buf,
-                file_name=f"image_{i+1}.png",
-                mime="image/png"
-            )
+    for i, img in enumerate(images):
+        img_np = img.squeeze().cpu().numpy()
+
+        fig, ax = plt.subplots()
+        ax.imshow(img_np, cmap="gray")
+        ax.axis("off")
+
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", bbox_inches="tight")
+        buf.seek(0)
+        image_buffers.append((f"image_{i+1}.png", buf))
+
+        cols[i % 3].image(img_np, caption=f"Image {i+1}", clamp=True)
+        plt.close(fig)
+
+    # ZIP DOWNLOAD
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        for filename, buffer in image_buffers:
+            zip_file.writestr(filename, buffer.read())
+
+    zip_buffer.seek(0)
+
+    st.download_button(
+        label="⬇️ Download All Images (ZIP)",
+        data=zip_buffer,
+        file_name="synthetic_images.zip",
+        mime="application/zip"
+    )
